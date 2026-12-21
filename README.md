@@ -9,6 +9,10 @@ The app includes Supabase email/password sign-in, wallet setup and reconnection,
 the default cirBTC/USDC market, and an activity log of SDK responses. It is an end-to-end example
 for developers exploring the borrowing flow on testnet.
 
+<a href="https://studio.arc.io/app?prompt=Clone%20the%20GitHub%20repo%20https%3A%2F%2Fgithub.com%2Fcirclefin%2Farc-usdc-borrowing%20and%20help%20me%20run%20it%20locally%2C%20then%20walk%20me%20through%20how%20it%20works.">
+  <img src="public/try-it-on-arc-studio.png" alt="Try it on Arc Studio" width="183" height="38">
+</a>
+
 <img width="1280" height="800" alt="Arc Borrow Kit dashboard" src="public/screenshot.png" />
 
 ## Table of Contents
