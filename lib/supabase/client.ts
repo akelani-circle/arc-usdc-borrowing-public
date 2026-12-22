@@ -17,11 +17,16 @@
  */
 
 import { createBrowserClient } from "@supabase/ssr";
+import { authCookieName, browserSupabaseUrl } from "@/lib/supabase/browser-url";
 
 /** Browser Supabase client — safe to call repeatedly, each call returns a working client. */
 export function getSupabaseBrowserClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const url = browserSupabaseUrl(supabaseUrl, window.location);
   return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    url,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    // The server reads the session from the cookie named after its own Supabase URL.
+    url === supabaseUrl ? undefined : { cookieOptions: { name: authCookieName(supabaseUrl) } },
   );
 }
