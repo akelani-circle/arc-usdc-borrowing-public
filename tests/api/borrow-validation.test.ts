@@ -19,7 +19,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { ALICE, DEFAULT_MARKET_ID, borrowKit, liveSession, post, signIn } from "../helpers/route-mocks";
+import { ALICE, DEFAULT_MARKET_ID, apiKeyConfig, borrowKit, createAdapter, liveSession, post, signIn } from "../helpers/route-mocks";
 
 const MARKET = "0x" + "cd".repeat(32);
 
@@ -281,5 +281,36 @@ describe("error reporting", () => {
     const logged = JSON.stringify((console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls);
     expect(logged).toContain("Request failed");
     expect(logged).not.toContain("TEST_API_KEY");
+  });
+});
+
+describe("Circle API key", () => {
+  // Borrow Kit rejects a key on every call except borrow and getBorrowQuote.
+  it("goes to borrow and borrow quotes, per call", async () => {
+    const sessionId = await asAlice();
+    createAdapter.mockResolvedValue({ getAddress: async () => "0x" + "11".repeat(20) });
+    borrowKit.borrow.mockResolvedValue({});
+    borrowKit.getBorrowQuote.mockResolvedValue({});
+    await call("borrow", { sessionId, amount: "1" });
+    await call("borrow", { sessionId, amount: "1", loanId: "loan-9" });
+    expect((await call("borrow-quote", { sessionId, amount: "1" })).status).toBe(200);
+    expect((await call("borrow-quote", { sessionId, amount: "1", loanId: "loan-9" })).status).toBe(200);
+    for (const [args] of [...borrowKit.borrow.mock.calls, ...borrowKit.getBorrowQuote.mock.calls]) {
+      expect(args.config).toEqual(apiKeyConfig);
+    }
+  });
+
+  it("is not sent on read calls", async () => {
+    signIn(ALICE);
+    borrowKit.getMarket.mockResolvedValue({});
+    borrowKit.exploreMarkets.mockResolvedValue({});
+    borrowKit.getRequiredCollateral.mockResolvedValue({});
+    await call("market", {});
+    await call("markets", {});
+    await call("required-collateral-quote", { amount: "1" });
+    for (const fn of [borrowKit.getMarket, borrowKit.exploreMarkets, borrowKit.getRequiredCollateral]) {
+      expect(fn).toHaveBeenCalled();
+      expect(fn.mock.calls[0][0]).not.toHaveProperty("config");
+    }
   });
 });

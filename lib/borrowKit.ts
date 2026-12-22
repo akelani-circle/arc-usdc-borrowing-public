@@ -37,11 +37,17 @@ export const ucwClient =
   initiateUserControlledWalletsClient({ apiKey: process.env.CIRCLE_API_KEY! });
 globalForKit.ucwClient = ucwClient;
 
-// Borrow Kit authenticates with the Circle API key. Use the prod endpoint: staging
-// returned 404 and rejected keys.
-const providerConfig: { apiKey?: string; baseUrl?: string } = {};
-if (process.env.CIRCLE_API_KEY) providerConfig.apiKey = process.env.CIRCLE_API_KEY;
+// Use the prod endpoint: staging returned 404 and rejected keys.
+const providerConfig: { baseUrl?: string } = {};
 if (process.env.BORROW_BASE_URL) providerConfig.baseUrl = process.env.BORROW_BASE_URL;
+
+// Borrow Kit only takes the Circle API key on a few calls. `borrow` and `getBorrowQuote`
+// accept it (it attributes the integrator fee); every other Borrow Service call rejects
+// any key. So the provider gets no key, and the calls that accept one pass this per call
+// as `config`.
+export const apiKeyConfig: { apiKey: string } | undefined = process.env.CIRCLE_API_KEY
+  ? { apiKey: process.env.CIRCLE_API_KEY }
+  : undefined;
 
 export const borrowKit =
   globalForKit.borrowKit ??

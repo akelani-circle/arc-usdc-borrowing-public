@@ -55,6 +55,8 @@ export const borrowKit = {
 
 export const createAdapter = vi.fn();
 
+export const apiKeyConfig = { apiKey: "TEST_API_KEY:id:secret" };
+
 export const DEFAULT_MARKET_ID = "0x" + "ab".repeat(32);
 
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: async () => supabaseUser }));
@@ -65,6 +67,7 @@ vi.mock("@/lib/borrowKit", async () => {
   return {
     ucwClient,
     borrowKit,
+    apiKeyConfig,
     serializeError,
     CHAIN: "Arc_Testnet",
     DEFAULT_MARKET_ID,
