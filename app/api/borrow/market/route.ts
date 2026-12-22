@@ -17,8 +17,10 @@
  */
 
 import { NextResponse } from "next/server";
+import { formatUnits, type Hex } from "viem";
 import { borrowKit, CHAIN, DEFAULT_MARKET_ID, serializeError } from "@/lib/borrowKit";
 import { limits } from "@/lib/limits";
+import { readMarketLiquidity } from "@/lib/morpho";
 import { badRequest, readJsonBody, requireUser, tooManyRequests } from "@/lib/routeAuth";
 import { logRouteError } from "@/lib/routeLog";
 import { parseMarketId } from "@/lib/validation";
@@ -36,8 +38,17 @@ export async function POST(req: Request) {
   if (!limited.ok) return tooManyRequests(limited);
 
   try {
-    const market = await borrowKit.getMarket({ chain: CHAIN, marketId: marketId.value });
-    return NextResponse.json(market);
+    // Borrow Kit's market economics are a cache that refreshes about once a
+    // minute, so its liquidity lagged loan actions. Read liquidity from Morpho.
+    const [market, liquidity] = await Promise.all([
+      borrowKit.getMarket({ chain: CHAIN, marketId: marketId.value }),
+      readMarketLiquidity(marketId.value as Hex),
+    ]);
+    const { symbol, address, decimals } = market.loanAsset;
+    return NextResponse.json({
+      ...market,
+      liquidity: { token: symbol, tokenAddress: address, amount: formatUnits(liquidity, decimals), decimals },
+    });
   } catch (error) {
     logRouteError("market", error);
     return NextResponse.json(serializeError(error), { status: 500 });

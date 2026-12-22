@@ -19,7 +19,18 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { ALICE, DEFAULT_MARKET_ID, apiKeyConfig, borrowKit, createAdapter, liveSession, post, signIn } from "../helpers/route-mocks";
+import {
+  ALICE,
+  DEFAULT_MARKET_ID,
+  apiKeyConfig,
+  borrowKit,
+  createAdapter,
+  liveSession,
+  marketInfo,
+  post,
+  readMarketLiquidity,
+  signIn,
+} from "../helpers/route-mocks";
 
 const MARKET = "0x" + "cd".repeat(32);
 
@@ -225,7 +236,8 @@ describe("request bodies", () => {
 
   it("treats an empty body as an empty object", async () => {
     signIn(ALICE);
-    borrowKit.getMarket.mockResolvedValue({});
+    borrowKit.getMarket.mockResolvedValue(marketInfo);
+    readMarketLiquidity.mockResolvedValue(0n);
     expect((await call("market", undefined, "")).status).toBe(200);
   });
 });
@@ -257,7 +269,8 @@ describe("rate limits", () => {
 
   it("limits read-only calls to 60 a minute", async () => {
     signIn(ALICE);
-    borrowKit.getMarket.mockResolvedValue({});
+    borrowKit.getMarket.mockResolvedValue(marketInfo);
+    readMarketLiquidity.mockResolvedValue(0n);
     for (let i = 0; i < 60; i++) expect((await call("market", {})).status).toBe(200);
     expect((await call("market", {})).status).toBe(429);
     expect(borrowKit.getMarket).toHaveBeenCalledTimes(60);
@@ -302,7 +315,8 @@ describe("Circle API key", () => {
 
   it("is not sent on read calls", async () => {
     signIn(ALICE);
-    borrowKit.getMarket.mockResolvedValue({});
+    borrowKit.getMarket.mockResolvedValue(marketInfo);
+    readMarketLiquidity.mockResolvedValue(0n);
     borrowKit.exploreMarkets.mockResolvedValue({});
     borrowKit.getRequiredCollateral.mockResolvedValue({});
     await call("market", {});

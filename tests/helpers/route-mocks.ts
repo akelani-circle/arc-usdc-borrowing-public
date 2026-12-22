@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Import this before any route module: it replaces Supabase, Circle and the Borrow Kit with
-// mocks, and gives each test a clean session store and set of rate limiters.
+// Import this before any route module: it replaces Supabase, Circle, the Borrow Kit and the
+// Morpho read with mocks, and gives each test a clean session store and set of rate limiters.
 import { beforeEach, vi } from "vitest";
 
 import { sessions } from "@/lib/session";
@@ -55,13 +55,22 @@ export const borrowKit = {
 
 export const createAdapter = vi.fn();
 
+export const readMarketLiquidity = vi.fn();
+
 export const apiKeyConfig = { apiKey: "TEST_API_KEY:id:secret" };
 
 export const DEFAULT_MARKET_ID = "0x" + "ab".repeat(32);
 
+/** A getMarket result with the fields the market route reads. */
+export const marketInfo = {
+  marketId: DEFAULT_MARKET_ID,
+  loanAsset: { symbol: "USDC", address: "0x3600000000000000000000000000000000000000", decimals: 6 },
+};
+
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: async () => supabaseUser }));
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ from: adminFrom }) }));
 vi.mock("@/lib/adapter", () => ({ createAdapter }));
+vi.mock("@/lib/morpho", () => ({ readMarketLiquidity }));
 vi.mock("@/lib/borrowKit", async () => {
   const { serializeError } = await vi.importActual<typeof import("@/lib/kitErrorTypes")>("@/lib/kitErrorTypes");
   return {
