@@ -161,3 +161,35 @@ describe("useBorrowState refetchAll", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: WALLET_BALANCES_QUERY_KEY });
   });
 });
+
+describe("useBorrowState active loan", () => {
+  const session = { sessionId: "sess-1", userToken: "tok", encryptionKey: "key" };
+  const wallet = { id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" };
+  const loan = (loanId: string, status: "active" | "closed") => ({ loanId, status, healthFactorBand: "SAFE" });
+
+  function withLoans(loans: unknown[]) {
+    mockedUseUcwSession.mockReturnValue({ session, wallet } as ReturnType<typeof useUcwSession>);
+    mockedPostJson.mockImplementation((path: string) =>
+      Promise.resolve(path === "/api/borrow/loans" ? { walletAddress: "0xabc", loans } : {}),
+    );
+  }
+
+  // Regression test: getLoans keeps listing a loan after it is closed. Taking
+  // loans[0] treated that closed loan as current, so the health card showed
+  // "— Safe" with no loan and the panels offered "Borrow more" on it.
+  it("has no active loan when the only loan is closed", async () => {
+    withLoans([loan("closed-1", "closed")]);
+    const { result } = renderHook(() => useBorrowState(), { wrapper });
+
+    await waitFor(() => expect(result.current.loans).toHaveLength(1));
+    expect(result.current.activeLoanId).toBeUndefined();
+    expect(result.current.position).toBeUndefined();
+  });
+
+  it("picks the open loan over a closed one", async () => {
+    withLoans([loan("closed-1", "closed"), loan("open-1", "active")]);
+    const { result } = renderHook(() => useBorrowState(), { wrapper });
+
+    await waitFor(() => expect(result.current.activeLoanId).toBe("open-1"));
+  });
+});

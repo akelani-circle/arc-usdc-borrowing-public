@@ -75,8 +75,10 @@ export function useBorrowState() {
 
   // Each Loan already carries collateral/borrowed/health/ltv/liquidationPrice —
   // no separate getPosition(loanId) call needed for the primary display.
+  // getLoans also lists closed loans (READY, zeroed amounts, status
+  // 'closed'); those are history, not the user's current loan.
   const loans = loansQuery.data?.loans ?? [];
-  const activeLoan = loans[0];
+  const activeLoan = loans.find((loan) => loan.status !== "closed");
 
   function refetchAll() {
     const invalidate = () => {
