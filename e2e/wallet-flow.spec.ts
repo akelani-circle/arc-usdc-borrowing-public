@@ -132,7 +132,7 @@ test.describe("wallet setup", () => {
     await signIn(page, "has-wallet@example.com");
     await expect(page.getByText("Collateral")).toBeVisible();
 
-    await page.getByText("has-wallet@example.com").click();
+    await page.getByRole("button", { name: "Account menu for has-wallet@example.com" }).click();
     await expect(page.getByRole("menuitem", { name: "Reset PIN" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Recover PIN" })).toBeVisible();
 

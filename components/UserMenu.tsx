@@ -18,7 +18,7 @@
 
 "use client";
 
-import { ChevronDown, LogOut, KeyRound, RotateCcw } from "lucide-react";
+import { ChevronDown, CircleUserRound, LogOut, KeyRound, RotateCcw } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +32,7 @@ import { useUcwSession } from "@/contexts/UcwSessionContext";
 
 export function UserMenu() {
   const { user, signOut } = useAuthSession();
-  const { needsWalletSetup, resetPin, recoverPin, disconnect } = useUcwSession();
+  const { wallet, balances, needsWalletSetup, resetPin, recoverPin, disconnect } = useUcwSession();
 
   function handleSignOut() {
     disconnect();
@@ -47,12 +47,26 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground outline-none select-none hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground">
-        <span className="max-w-[16rem] truncate">{user?.email}</span>
-        <ChevronDown className="size-3.5" />
+      <DropdownMenuTrigger
+        aria-label={user?.email ? `Account menu for ${user.email}` : "Account menu"}
+        className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1.5 text-sm text-muted-foreground outline-none select-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground"
+      >
+        <CircleUserRound className="size-5" aria-hidden="true" />
+        <ChevronDown className="size-3.5" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+        {/* Below 640px the bar has no room for balances, so they live here instead. */}
+        {wallet && balances.length > 0 && (
+          <div data-slot="menu-balances" className="space-y-0.5 px-2 pb-1.5 text-xs sm:hidden">
+            {balances.map((b) => (
+              <div key={b.symbol} className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{b.symbol}</span>
+                <span className="font-medium">{b.amount}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {showPinActions && (
           <>
             <DropdownMenuSeparator />
