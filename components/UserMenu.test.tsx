@@ -35,6 +35,8 @@ function baseUcwSession(overrides: Partial<ReturnType<typeof useUcwSession>> = {
     recoverPin: vi.fn(),
     disconnect: vi.fn(),
     needsWalletSetup: false,
+    wallet: undefined,
+    balances: [],
     ...overrides,
   } as ReturnType<typeof useUcwSession>;
 }
@@ -53,14 +55,49 @@ beforeEach(() => {
 });
 
 describe("UserMenu", () => {
-  it("shows the signed-in user's email as the trigger", () => {
+  it("shows an account icon as the trigger, labelled with the email, and the email inside the menu", async () => {
     mockedUseUcwSession.mockReturnValue(baseUcwSession());
     mockedUseAuthSession.mockReturnValue(
       baseAuthSession({ user: { email: "a@b.com" } as ReturnType<typeof useAuthSession>["user"] }),
     );
 
     render(<UserMenu />);
-    expect(screen.getByText("a@b.com")).toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: "Account menu for a@b.com" });
+    expect(trigger.textContent).toBe("");
+    expect(screen.queryByText("a@b.com")).not.toBeInTheDocument();
+
+    await userEvent.click(trigger);
+    expect(await screen.findByText("a@b.com")).toBeInTheDocument();
+  });
+
+  it("lists the wallet balances under the email (shown there on small screens)", async () => {
+    mockedUseUcwSession.mockReturnValue(
+      baseUcwSession({
+        wallet: { id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" },
+        balances: [
+          { symbol: "USDC", amount: "19.999999" },
+          { symbol: "cirBTC", amount: "0.0001" },
+        ],
+      }),
+    );
+    mockedUseAuthSession.mockReturnValue(baseAuthSession());
+
+    render(<UserMenu />);
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
+    expect(await screen.findByText("19.999999")).toBeInTheDocument();
+    expect(screen.getByText("USDC")).toBeInTheDocument();
+    expect(screen.getByText("cirBTC")).toBeInTheDocument();
+    expect(screen.getByText("0.0001")).toBeInTheDocument();
+  });
+
+  it("shows no balances block before there is a wallet", async () => {
+    mockedUseUcwSession.mockReturnValue(baseUcwSession({ needsWalletSetup: true }));
+    mockedUseAuthSession.mockReturnValue(baseAuthSession());
+
+    render(<UserMenu />);
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
+    await screen.findByRole("menuitem", { name: /sign out/i });
+    expect(document.querySelector('[data-slot="menu-balances"]')).toBeNull();
   });
 
   // Regression test: Reset/Recover PIN only make sense for a user who
@@ -71,7 +108,7 @@ describe("UserMenu", () => {
     mockedUseAuthSession.mockReturnValue(baseAuthSession());
 
     render(<UserMenu />);
-    await userEvent.click(screen.getByText("person@example.com"));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
 
     // The menu opens asynchronously (floating-ui positions it after a
     // tick), so wait for an item rather than querying synchronously.
@@ -89,11 +126,11 @@ describe("UserMenu", () => {
     mockedUseAuthSession.mockReturnValue(baseAuthSession());
 
     render(<UserMenu />);
-    await userEvent.click(screen.getByText("person@example.com"));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /reset pin/i }));
     expect(resetPin).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByText("person@example.com"));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /recover pin/i }));
     expect(recoverPin).toHaveBeenCalledTimes(1);
   });
@@ -105,7 +142,7 @@ describe("UserMenu", () => {
     mockedUseAuthSession.mockReturnValue(baseAuthSession({ signOut }));
 
     render(<UserMenu />);
-    await userEvent.click(screen.getByText("person@example.com"));
+    await userEvent.click(screen.getByRole("button", { name: "Account menu for person@example.com" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /sign out/i }));
 
     expect(disconnect).toHaveBeenCalledTimes(1);

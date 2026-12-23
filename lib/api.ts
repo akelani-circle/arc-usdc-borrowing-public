@@ -35,12 +35,20 @@ export class ApiError extends Error {
   }
 }
 
-export async function postJson<T = unknown>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
+export function getJson<T = unknown>(path: string): Promise<T> {
+  return requestJson<T>(path);
+}
+
+export function postJson<T = unknown>(path: string, body: unknown): Promise<T> {
+  return requestJson<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init);
   const text = await res.text();
   let data: unknown;
   try {

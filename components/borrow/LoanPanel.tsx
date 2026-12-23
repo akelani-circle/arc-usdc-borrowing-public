@@ -99,14 +99,15 @@ export function LoanPanel({
                   <Button
                     variant="outline"
                     disabled={collateralCheck.isLoading || !borrowAmount}
-                    onClick={() =>
-                      collateralCheck.run(() =>
+                    onClick={() => {
+                      closeExec.reset();
+                      void collateralCheck.run(() =>
                         postJson("/api/borrow/required-collateral-quote", {
                           amount: borrowAmount,
                           targetHealthFactor,
                         }),
-                      )
-                    }
+                      );
+                    }}
                   >
                     {collateralCheck.isLoading ? "Checking…" : "Check collateral"}
                   </Button>
@@ -124,15 +125,16 @@ export function LoanPanel({
                 className="flex-1"
                 variant="outline"
                 disabled={borrowQuote.isLoading || !session || !borrowAmount}
-                onClick={() =>
-                  borrowQuote.run(() =>
+                onClick={() => {
+                  closeExec.reset();
+                  void borrowQuote.run(() =>
                     postJson("/api/borrow/borrow-quote", {
                       sessionId: session?.sessionId,
                       amount: borrowAmount,
                       loanId: activeLoanId,
                     }),
-                  )
-                }
+                  );
+                }}
               >
                 {borrowQuote.isLoading ? "Quoting…" : "Quote"}
               </Button>
@@ -214,41 +216,47 @@ export function LoanPanel({
           </TabsContent>
         </Tabs>
 
-        {hasLoan && (
+        {/* A successful close ends the loan, so keep its result in view after the
+            close controls go away, until the user starts a new action. */}
+        {(hasLoan || closeExec.isSuccess) && (
           <>
             <Separator className="my-4" />
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">
-                Repay everything and return your collateral in one call.
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  disabled={closeQuote.isLoading}
-                  onClick={() => closeQuote.run(() => postJson("/api/borrow/close-quote", { loanId: activeLoanId }))}
-                >
-                  {closeQuote.isLoading ? "Quoting…" : "Quote close"}
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="flex-1"
-                  disabled={!closeQuote.isSuccess || closeExec.isLoading}
-                  onClick={async () => {
-                    const result = await closeExec.run(() =>
-                      postJson("/api/borrow/close", { sessionId: session?.sessionId, loanId: activeLoanId }),
-                    );
-                    if (result) {
-                      closeQuote.reset();
-                      logEvent("Loan closed", result);
-                      onSuccess();
-                    }
-                  }}
-                >
-                  {closeExec.isLoading ? "Approve the PIN challenge…" : "Close loan"}
-                </Button>
-              </div>
-              <ActionStatus {...closeQuote} loadingLabel="Fetching close quote…" successLabel="Quote ready — see Activity log." />
+              {hasLoan && (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    Repay everything and return your collateral in one call.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      disabled={closeQuote.isLoading}
+                      onClick={() => closeQuote.run(() => postJson("/api/borrow/close-quote", { loanId: activeLoanId }))}
+                    >
+                      {closeQuote.isLoading ? "Quoting…" : "Quote close"}
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      className="flex-1"
+                      disabled={!closeQuote.isSuccess || closeExec.isLoading}
+                      onClick={async () => {
+                        const result = await closeExec.run(() =>
+                          postJson("/api/borrow/close", { sessionId: session?.sessionId, loanId: activeLoanId }),
+                        );
+                        if (result) {
+                          closeQuote.reset();
+                          logEvent("Loan closed", result);
+                          onSuccess();
+                        }
+                      }}
+                    >
+                      {closeExec.isLoading ? "Approve the PIN challenge…" : "Close loan"}
+                    </Button>
+                  </div>
+                  <ActionStatus {...closeQuote} loadingLabel="Fetching close quote…" successLabel="Quote ready — see Activity log." />
+                </>
+              )}
               <ActionStatus {...closeExec} loadingLabel="Waiting for PIN approval…" successLabel="Loan closed — collateral returned." />
             </div>
           </>

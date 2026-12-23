@@ -29,9 +29,9 @@ export const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Next 16 blocks dev resources (HMR, client chunks) requested from an origin other than
-  // localhost. The Playwright suite uses http://127.0.0.1, and without this the page never
-  // hydrates. Dev only: it has no effect on `next start`.
-  allowedDevOrigins: ["127.0.0.1"],
+  // localhost. The Playwright suite uses http://127.0.0.1 and the Arc Studio preview uses its
+  // own host; without these the page never hydrates. Dev only: it has no effect on `next start`.
+  allowedDevOrigins: ["127.0.0.1", "*.preview.studio.arc.io"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

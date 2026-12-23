@@ -17,13 +17,13 @@
  */
 
 import { test, expect } from "@playwright/test";
-import { mockSupabaseAuth, mockAppApis, signIn } from "./mocks";
+import { mockAuth, mockAppApis, signIn } from "./mocks";
 
 test.describe("sign-up", () => {
   test("shows email-confirmation notice instead of jumping straight to signed-in", async ({
     page,
   }) => {
-    await mockSupabaseAuth(page, { signUpConfirmed: false });
+    await mockAuth(page, { signUpConfirmed: false });
     await page.goto("/");
 
     await page.getByPlaceholder("you@example.com").fill("new-user@example.com");
@@ -61,7 +61,7 @@ test.describe("wallet setup", () => {
   test("a brand-new user's wallet is created automatically, with no button click required", async ({
     page,
   }) => {
-    await mockSupabaseAuth(page);
+    await mockAuth(page);
     await mockAppApis(page, {
       hasWallet: false,
       walletListSequence: [[{ id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" }]],
@@ -84,7 +84,7 @@ test.describe("wallet setup", () => {
   test("does not request /api/borrow/loans until the wallet is confirmed via wallets/list", async ({
     page,
   }) => {
-    await mockSupabaseAuth(page);
+    await mockAuth(page);
     await mockAppApis(page, {
       hasWallet: true,
       walletListSequence: [[{ id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" }]],
@@ -122,7 +122,7 @@ test.describe("wallet setup", () => {
   test("the header user menu shows Reset/Recover PIN for a returning user and signs out", async ({
     page,
   }) => {
-    await mockSupabaseAuth(page);
+    await mockAuth(page);
     await mockAppApis(page, {
       hasWallet: true,
       walletListSequence: [[{ id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" }]],
@@ -132,7 +132,7 @@ test.describe("wallet setup", () => {
     await signIn(page, "has-wallet@example.com");
     await expect(page.getByText("Collateral")).toBeVisible();
 
-    await page.getByText("has-wallet@example.com").click();
+    await page.getByRole("button", { name: "Account menu for has-wallet@example.com" }).click();
     await expect(page.getByRole("menuitem", { name: "Reset PIN" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Recover PIN" })).toBeVisible();
 
@@ -148,7 +148,7 @@ test.describe("wallet setup", () => {
     page,
   }) => {
     test.setTimeout(45_000);
-    await mockSupabaseAuth(page);
+    await mockAuth(page);
     // /api/wallets/list always returns empty — simulates Circle never
     // indexing the wallet within the app's retry budget.
     await mockAppApis(page, { hasWallet: false, walletListSequence: [[]] });

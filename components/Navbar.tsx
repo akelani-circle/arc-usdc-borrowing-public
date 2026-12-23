@@ -30,18 +30,22 @@ export function Navbar() {
 
   return (
     <nav className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container mx-auto max-w-4xl flex flex-col gap-2 py-2 px-3 sm:px-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:h-14 sm:py-0">
-        <Link href="/" className="flex items-center gap-2 font-bold text-base sm:text-lg shrink-0">
-          <span className="text-xl">◈</span>
-          <span>Arc USDC Borrowing Sample App</span>
+      <div className="container mx-auto max-w-4xl flex h-14 items-center justify-between gap-3 px-3 sm:gap-4 sm:px-4">
+        <Link
+          href="/"
+          aria-label="Arc USDC Borrowing Sample App"
+          className="flex items-center gap-2 font-bold text-base sm:text-lg shrink-0"
+        >
+          <span className="text-xl" aria-hidden="true">◈</span>
+          <span className="hidden lg:inline">Arc USDC Borrowing Sample App</span>
         </Link>
 
         {status === "signed-in" ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-3 text-sm sm:justify-end">
+          <div className="flex min-w-0 items-center justify-end gap-2 whitespace-nowrap text-sm sm:gap-3">
             {wallet && (
               <>
                 {balances.map((b) => (
-                  <span key={b.symbol} className="inline-flex items-center">
+                  <span key={b.symbol} className="hidden sm:inline-flex items-center">
                     <span className="text-muted-foreground mr-1">{b.symbol}:</span>
                     <span className="font-medium">{b.amount}</span>
                   </span>

@@ -17,7 +17,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { borrowKit, CHAIN, DEFAULT_MARKET_ID, Blockchain, getChainByEnum, serializeError } from "@/lib/borrowKit";
+import { apiKeyConfig, borrowKit, CHAIN, DEFAULT_MARKET_ID, Blockchain, getChainByEnum, serializeError } from "@/lib/borrowKit";
 import { createAdapter } from "@/lib/adapter";
 import { limits } from "@/lib/limits";
 import { badRequest, readJsonBody, requireUser, tooManyRequests } from "@/lib/routeAuth";
@@ -51,13 +51,14 @@ export async function POST(req: Request) {
     const walletAddress = await adapter.getAddress(getChainByEnum(Blockchain.Arc_Testnet));
     // SDK: loanId = borrow more; marketId = open a new loan (mutually exclusive).
     const quote = loanId?.ok
-      ? await borrowKit.getBorrowQuote({ loanId: loanId.value, borrowAmount: amount.value, slippageBps: slippageBps.value })
+      ? await borrowKit.getBorrowQuote({ loanId: loanId.value, borrowAmount: amount.value, slippageBps: slippageBps.value, config: apiKeyConfig })
       : await borrowKit.getBorrowQuote({
           walletAddress,
           chain: CHAIN,
           marketId: marketId.value,
           borrowAmount: amount.value,
           slippageBps: slippageBps.value,
+          config: apiKeyConfig,
         });
     return NextResponse.json({ walletAddress, quote });
   } catch (error) {

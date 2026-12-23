@@ -22,7 +22,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useBorrowState } from "@/hooks/useBorrowState";
 import { postJson } from "@/lib/api";
-import { useUcwSession } from "@/contexts/UcwSessionContext";
+import { useUcwSession, WALLET_BALANCES_QUERY_KEY } from "@/contexts/UcwSessionContext";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -136,5 +136,60 @@ describe("useBorrowState refetchAll", () => {
     expect(delays).toContain(5_000);
 
     setTimeoutSpy.mockRestore();
+  });
+
+  // Regression test: the header's wallet balances were fetched once at sign-in
+  // and never again, so they stayed stale after a loan action until a reload.
+  // refetchAll must refresh them along with the borrow queries.
+  it("also refreshes the wallet balances", async () => {
+    mockedUseUcwSession.mockReturnValue({
+      session: { sessionId: "sess-1", userToken: "tok", encryptionKey: "key" },
+      wallet: { id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" },
+    } as ReturnType<typeof useUcwSession>);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchInterval: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const { result } = renderHook(() => useBorrowState(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+    result.current.refetchAll();
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: WALLET_BALANCES_QUERY_KEY });
+  });
+});
+
+describe("useBorrowState active loan", () => {
+  const session = { sessionId: "sess-1", userToken: "tok", encryptionKey: "key" };
+  const wallet = { id: "w1", address: "0xabc", blockchain: "ARC-TESTNET" };
+  const loan = (loanId: string, status: "active" | "closed") => ({ loanId, status, healthFactorBand: "SAFE" });
+
+  function withLoans(loans: unknown[]) {
+    mockedUseUcwSession.mockReturnValue({ session, wallet } as ReturnType<typeof useUcwSession>);
+    mockedPostJson.mockImplementation((path: string) =>
+      Promise.resolve(path === "/api/borrow/loans" ? { walletAddress: "0xabc", loans } : {}),
+    );
+  }
+
+  // Regression test: getLoans keeps listing a loan after it is closed. Taking
+  // loans[0] treated that closed loan as current, so the health card showed
+  // "— Safe" with no loan and the panels offered "Borrow more" on it.
+  it("has no active loan when the only loan is closed", async () => {
+    withLoans([loan("closed-1", "closed")]);
+    const { result } = renderHook(() => useBorrowState(), { wrapper });
+
+    await waitFor(() => expect(result.current.loans).toHaveLength(1));
+    expect(result.current.activeLoanId).toBeUndefined();
+    expect(result.current.position).toBeUndefined();
+  });
+
+  it("picks the open loan over a closed one", async () => {
+    withLoans([loan("closed-1", "closed"), loan("open-1", "active")]);
+    const { result } = renderHook(() => useBorrowState(), { wrapper });
+
+    await waitFor(() => expect(result.current.activeLoanId).toBe("open-1"));
   });
 });

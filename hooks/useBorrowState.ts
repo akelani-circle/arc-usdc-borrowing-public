@@ -21,7 +21,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MarketInfo, ListLoansResult } from "@circle-fin/borrow-kit";
 import { ApiError, postJson } from "@/lib/api";
-import { useUcwSession } from "@/contexts/UcwSessionContext";
+import { useUcwSession, WALLET_BALANCES_QUERY_KEY } from "@/contexts/UcwSessionContext";
 
 const REFETCH_INTERVAL = 15_000;
 
@@ -38,7 +38,8 @@ const WALLET_NOT_READY_RETRY_DELAY = 2_000;
 // class of lag as WALLET_NOT_READY above. A single invalidate right after
 // the action can win the race and show stale collateral/borrowed/health
 // figures, so follow up a couple more times instead of waiting out the full
-// refetchInterval.
+// refetchInterval. The action also moves tokens in or out of the wallet, so
+// the header's wallet balances are refreshed on the same schedule.
 const POST_ACTION_REFETCH_DELAYS = [0, 2_000, 5_000];
 
 export function useBorrowState() {
@@ -74,15 +75,21 @@ export function useBorrowState() {
 
   // Each Loan already carries collateral/borrowed/health/ltv/liquidationPrice —
   // no separate getPosition(loanId) call needed for the primary display.
+  // getLoans also lists closed loans (READY, zeroed amounts, status
+  // 'closed'); those are history, not the user's current loan.
   const loans = loansQuery.data?.loans ?? [];
-  const activeLoan = loans[0];
+  const activeLoan = loans.find((loan) => loan.status !== "closed");
 
   function refetchAll() {
+    const invalidate = () => {
+      void queryClient.invalidateQueries({ queryKey: ["borrow"] });
+      void queryClient.invalidateQueries({ queryKey: WALLET_BALANCES_QUERY_KEY });
+    };
     for (const delay of POST_ACTION_REFETCH_DELAYS) {
       if (delay === 0) {
-        void queryClient.invalidateQueries({ queryKey: ["borrow"] });
+        invalidate();
       } else {
-        setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["borrow"] }), delay);
+        setTimeout(invalidate, delay);
       }
     }
   }

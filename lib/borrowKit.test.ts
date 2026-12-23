@@ -42,20 +42,26 @@ async function load(env: Record<string, string | undefined>) {
   (globalThis as unknown as { borrowKit?: unknown; ucwClient?: unknown }).borrowKit = undefined;
   vi.resetModules();
   providerConfigs.length = 0;
-  await import("@/lib/borrowKit");
-  return providerConfigs[0] as Record<string, unknown>;
+  const mod = await import("@/lib/borrowKit");
+  return { config: providerConfigs[0] as Record<string, unknown>, mod };
 }
 
 beforeEach(() => vi.resetAllMocks());
 
 describe("Borrow service authentication", () => {
-  it("uses the Circle API key", async () => {
-    const config = await load({ CIRCLE_API_KEY: "TEST_API_KEY:id:secret", BORROW_BASE_URL: "https://api.circle.com" });
-    expect(config).toEqual({ apiKey: "TEST_API_KEY:id:secret", baseUrl: "https://api.circle.com" });
+  it("keeps the Circle API key off the provider, since most Borrow Service calls reject one", async () => {
+    const { config } = await load({ CIRCLE_API_KEY: "TEST_API_KEY:id:secret", BORROW_BASE_URL: "https://api.circle.com" });
+    expect(config).toEqual({ baseUrl: "https://api.circle.com" });
+  });
+
+  it("exposes the key as per-call config for the calls that accept it", async () => {
+    const { mod } = await load({ CIRCLE_API_KEY: "TEST_API_KEY:id:secret", BORROW_BASE_URL: undefined });
+    expect(mod.apiKeyConfig).toEqual({ apiKey: "TEST_API_KEY:id:secret" });
   });
 
   it("only sets what is configured", async () => {
-    const config = await load({ CIRCLE_API_KEY: undefined, BORROW_BASE_URL: undefined });
+    const { config, mod } = await load({ CIRCLE_API_KEY: undefined, BORROW_BASE_URL: undefined });
     expect(config).toEqual({});
+    expect(mod.apiKeyConfig).toBeUndefined();
   });
 });

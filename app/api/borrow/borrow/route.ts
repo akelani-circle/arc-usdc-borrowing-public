@@ -17,7 +17,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { borrowKit, CHAIN, DEFAULT_MARKET_ID, serializeError } from "@/lib/borrowKit";
+import { apiKeyConfig, borrowKit, CHAIN, DEFAULT_MARKET_ID, serializeError } from "@/lib/borrowKit";
 import { createAdapter } from "@/lib/adapter";
 import { limits } from "@/lib/limits";
 import { badRequest, readJsonBody, requireUser, tooManyRequests } from "@/lib/routeAuth";
@@ -57,12 +57,14 @@ export async function POST(req: Request) {
           loanId: loanId.value,
           borrowAmount: amount.value,
           slippageBps: slippageBps.value,
+          config: apiKeyConfig,
         })
       : await borrowKit.borrow({
           from: { adapter, chain: CHAIN },
           marketId: marketId.value,
           borrowAmount: amount.value,
           slippageBps: slippageBps.value,
+          config: apiKeyConfig,
         });
     return NextResponse.json(result);
   } catch (error) {

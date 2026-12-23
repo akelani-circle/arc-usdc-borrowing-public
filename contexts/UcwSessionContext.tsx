@@ -28,7 +28,7 @@ import {
   type ReactNode,
 } from "react";
 import { W3SSdk } from "@circle-fin/w3s-pw-web-sdk";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, postJson } from "@/lib/api";
 import { humanize } from "@/lib/errors";
 import { useAuthSession } from "@/contexts/AuthContext";
@@ -92,6 +92,24 @@ export interface TokenBalance {
   amount: string;
 }
 
+/** Query key prefix for the wallet's token balances — invalidate it after anything that moves tokens. */
+export const WALLET_BALANCES_QUERY_KEY = ["wallet", "balances"] as const;
+
+async function fetchBalances(userToken: string, walletId: string): Promise<TokenBalance[]> {
+  const { tokenBalances = [] } = await postJson<{
+    tokenBalances?: { amount: string; token: { symbol?: string; name?: string } }[];
+  }>("/api/wallets/balances", { userToken, walletId });
+  const seen = new Set<string>();
+  const parts: TokenBalance[] = [];
+  for (const b of tokenBalances) {
+    const symbol = b.token.symbol ?? b.token.name ?? "?";
+    if (seen.has(symbol)) continue;
+    seen.add(symbol);
+    parts.push({ symbol, amount: b.amount });
+  }
+  return parts;
+}
+
 interface UcwSessionValue {
   session: BrowserSession | undefined;
   wallet: WalletInfo | undefined;
@@ -146,7 +164,6 @@ export function UcwSessionProvider({ children }: { children: ReactNode }) {
   const { user, status: authStatus } = useAuthSession();
   const [session, setSession] = useState<BrowserSession | undefined>();
   const [wallet, setWallet] = useState<WalletInfo | undefined>();
-  const [balances, setBalances] = useState<TokenBalance[]>([]);
   const [sseReady, setSseReady] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -168,7 +185,6 @@ export function UcwSessionProvider({ children }: { children: ReactNode }) {
     const w = wallets[0];
     setWallet(w);
     if (!w) {
-      setBalances([]);
       if (retries > 0) {
         setError("Wallet creation is taking longer than expected. Try again in a moment.");
       }
@@ -184,19 +200,16 @@ export function UcwSessionProvider({ children }: { children: ReactNode }) {
       address: w.address,
       blockchain: w.blockchain,
     }).catch(() => {});
-    const { tokenBalances = [] } = await postJson<{
-      tokenBalances?: { amount: string; token: { symbol?: string; name?: string } }[];
-    }>("/api/wallets/balances", { userToken, walletId: w.id });
-    const seen = new Set<string>();
-    const parts: TokenBalance[] = [];
-    for (const b of tokenBalances) {
-      const symbol = b.token.symbol ?? b.token.name ?? "?";
-      if (seen.has(symbol)) continue;
-      seen.add(symbol);
-      parts.push({ symbol, amount: b.amount });
-    }
-    setBalances(parts);
   }, []);
+
+  // A query rather than a one-off fetch, so anything that moves tokens (a loan
+  // action) can refresh the header by invalidating WALLET_BALANCES_QUERY_KEY.
+  const balancesQuery = useQuery({
+    queryKey: [...WALLET_BALANCES_QUERY_KEY, session?.sessionId, wallet?.id],
+    queryFn: () => fetchBalances(session!.userToken, wallet!.id),
+    enabled: !!session && !!wallet,
+  });
+  const balances = balancesQuery.data ?? [];
 
   const bindSession = useCallback(
     (next: BrowserSession) => {
@@ -292,7 +305,6 @@ export function UcwSessionProvider({ children }: { children: ReactNode }) {
     sessionRef.current = undefined;
     setSession(undefined);
     setWallet(undefined);
-    setBalances([]);
     setSseReady(false);
     setNeedsWalletSetup(false);
     autoResumeAttempted.current = false;

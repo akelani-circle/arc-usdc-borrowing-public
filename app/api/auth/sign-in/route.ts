@@ -16,12 +16,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createBrowserClient } from "@supabase/ssr";
+import { authErrorResponse, readCredentials, userResponse } from "@/lib/authRoute";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/** Browser Supabase client — safe to call repeatedly, each call returns a working client. */
-export function getSupabaseBrowserClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
+/**
+ * Signs in on the server so that the server sets the login cookie. Arc Studio's preview does
+ * not pass on cookies that were created in the browser.
+ */
+export async function POST(req: Request) {
+  const credentials = await readCredentials(req);
+  if ("response" in credentials) return credentials.response;
+
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.auth.signInWithPassword(credentials);
+  return error ? authErrorResponse(error) : userResponse(data.user);
 }

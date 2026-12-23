@@ -37,8 +37,11 @@ export async function requireUser(): Promise<{ user: User } | { response: NextRe
 
 const MAX_BODY_BYTES = 16 * 1024;
 
-/** A JSON object body, or a ready-made 400. Bodies over 16 KiB are refused. */
-export async function readJsonBody(req: Request): Promise<{ body: Record<string, unknown> } | { response: NextResponse }> {
+/** A JSON object body, or a ready-made 400. Bodies over `maxBytes` (16 KiB) are refused. */
+export async function readJsonBody(
+  req: Request,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<{ body: Record<string, unknown> } | { response: NextResponse }> {
   const bad = (message: string, status = 400) => ({ response: NextResponse.json({ message }, { status }) });
 
   let text: string;
@@ -47,7 +50,7 @@ export async function readJsonBody(req: Request): Promise<{ body: Record<string,
   } catch {
     return bad("Could not read the request.");
   }
-  if (text.length > MAX_BODY_BYTES) return bad("Request too large.", 413);
+  if (text.length > maxBytes) return bad("Request too large.", 413);
   if (text === "") return { body: {} };
 
   let parsed: unknown;

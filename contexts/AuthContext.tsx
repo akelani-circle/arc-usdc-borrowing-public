@@ -18,22 +18,16 @@
 
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-import type { User } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getJson, postJson } from "@/lib/api";
+import type { AuthResponse, AuthUser } from "@/lib/authUser";
 import { parseAuthError } from "@/lib/errors";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type AuthStatus = "loading" | "signed-out" | "signed-in";
 
 interface AuthValue {
-  user: User | undefined;
+  user: AuthUser | undefined;
   status: AuthStatus;
   isBusy: boolean;
   error: string | null;
@@ -41,6 +35,8 @@ interface AuthValue {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
+
+const AUTH_QUERY_KEY = ["auth", "session"] as const;
 
 const AuthContext = createContext<AuthValue | null>(null);
 
@@ -50,71 +46,58 @@ export function useAuthSession() {
   return ctx;
 }
 
+async function fetchSession(): Promise<AuthResponse> {
+  // Set when the page was opened from the link in a confirmation email. It works once.
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("code");
+  if (!code) return getJson<AuthResponse>("/api/auth/session");
+
+  url.searchParams.delete("code");
+  window.history.replaceState(window.history.state, "", url);
+  return getJson<AuthResponse>(`/api/auth/session?code=${encodeURIComponent(code)}`);
+}
+
+/**
+ * The server holds the login and this only asks it who is signed in, so the app also works
+ * where the browser cannot reach Supabase or set the login cookie, such as a hosted preview.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | undefined>();
-  const [status, setStatus] = useState<AuthStatus>("loading");
+  const queryClient = useQueryClient();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
+  // Refetches when the tab gets focus, which picks up a sign-in or sign-out in another tab.
+  const { data, isPending } = useQuery({ queryKey: AUTH_QUERY_KEY, queryFn: fetchSession });
+  const user = data?.user ?? undefined;
+  const status: AuthStatus = isPending ? "loading" : user ? "signed-in" : "signed-out";
 
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user);
-      setStatus(data.session?.user ? "signed-in" : "signed-out");
-    });
+  const submit = useCallback(
+    async (path: string, body: unknown) => {
+      setIsBusy(true);
+      setError(null);
+      try {
+        const next = await postJson<AuthResponse>(path, body);
+        // A check that started before this change must not overwrite it.
+        await queryClient.cancelQueries({ queryKey: AUTH_QUERY_KEY });
+        queryClient.setQueryData<AuthResponse>(AUTH_QUERY_KEY, next);
+      } catch (err) {
+        setError(parseAuthError(err).title);
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [queryClient],
+  );
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user);
-      setStatus(session?.user ? "signed-in" : "signed-out");
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const signUp = useCallback(async (email: string, password: string) => {
-    setIsBusy(true);
-    setError(null);
-    try {
-      const { error } = await getSupabaseBrowserClient().auth.signUp({ email, password });
-      if (error) throw error;
-    } catch (err) {
-      setError(parseAuthError(err).title);
-    } finally {
-      setIsBusy(false);
-    }
-  }, []);
-
-  const signIn = useCallback(async (email: string, password: string) => {
-    setIsBusy(true);
-    setError(null);
-    try {
-      const { error } = await getSupabaseBrowserClient().auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) throw error;
-    } catch (err) {
-      setError(parseAuthError(err).title);
-    } finally {
-      setIsBusy(false);
-    }
-  }, []);
-
-  const signOut = useCallback(async () => {
-    setIsBusy(true);
-    setError(null);
-    try {
-      const { error } = await getSupabaseBrowserClient().auth.signOut();
-      if (error) throw error;
-    } catch (err) {
-      setError(parseAuthError(err).title);
-    } finally {
-      setIsBusy(false);
-    }
-  }, []);
+  const signUp = useCallback(
+    (email: string, password: string) => submit("/api/auth/sign-up", { email, password }),
+    [submit],
+  );
+  const signIn = useCallback(
+    (email: string, password: string) => submit("/api/auth/sign-in", { email, password }),
+    [submit],
+  );
+  const signOut = useCallback(() => submit("/api/auth/sign-out", {}), [submit]);
 
   return (
     <AuthContext.Provider value={{ user, status, isBusy, error, signUp, signIn, signOut }}>

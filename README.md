@@ -9,6 +9,10 @@ The app includes Supabase email/password sign-in, wallet setup and reconnection,
 the default cirBTC/USDC market, and an activity log of SDK responses. It is an end-to-end example
 for developers exploring the borrowing flow on testnet.
 
+<a href="https://studio.arc.io/app?prompt=Clone%20the%20GitHub%20repo%20https%3A%2F%2Fgithub.com%2Fcirclefin%2Farc-usdc-borrowing%20and%20help%20me%20run%20it%20locally%2C%20then%20walk%20me%20through%20how%20it%20works.">
+  <img src="public/try-it-on-arc-studio.png" alt="Try it on Arc Studio" width="183" height="38">
+</a>
+
 <img width="1280" height="800" alt="Arc Borrow Kit dashboard" src="public/screenshot.png" />
 
 ## Table of Contents
@@ -108,7 +112,7 @@ PORT=
 | `CIRCLE_API_KEY` | Server-side, secret | Circle API key, used for the wallets and Borrow Kit. |
 | `BORROW_BASE_URL` | Server-side | Borrow Kit endpoint. Use prod (`https://api.circle.com`); staging returned 404 or rejected the key. |
 | `NEXT_PUBLIC_CIRCLE_APP_ID` | Public | Circle app ID used by the W3S PIN/passkey widget in the browser. Issued alongside the API key in Circle's console. |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase project URL and publishable key. Row level security scopes every read to the signed-in user. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase project URL and publishable key. Only the server calls Supabase; the browser goes through `/api/auth/*` and `/api/activity-log`. Row level security scopes every read to the signed-in user. |
 | `SUPABASE_SECRET_KEY` | Server-side, secret | Supabase secret key. Only used by `/api/wallet-accounts/sync` to save the user's wallet: users can no longer write `wallet_accounts` themselves. Locally, `supabase status -o env` prints it as `SECRET_KEY`. |
 | `BORROW_RPC_URL` | Server-side | Optional. Arc Testnet RPC override — Borrow Kit defaults to a public RPC. |
 | `PORT` | N/A | Optional. Defaults to `3000` via `next dev`/`next start`. |
@@ -121,7 +125,7 @@ PORT=
 - `npm run lint` — Run ESLint
 - `npm test` — Run the unit tests (no services needed)
 - `npm run test:integration` — Run database tests against the local Supabase (`npm run db:start` first)
-- `npm run test:e2e` — Run the Playwright end-to-end tests (mocks Supabase auth and the app's own API)
+- `npm run test:e2e` — Run the Playwright end-to-end tests (mocks the app's own API)
 - `npm run supabase` — Run the Supabase CLI (e.g. `npm run supabase -- status`)
 - `npm run db:start` / `db:stop` / `db:status` / `db:reset` — Manage the local Supabase instance
 - `npm run db:migration` — Create a new migration
@@ -132,7 +136,7 @@ PORT=
 npm test                  # unit and route tests: no network, database or Circle credentials
 npm run db:start          # local Supabase (Docker)
 npm run test:integration  # row level security and table limits, against the local database
-npm run test:e2e          # Playwright; mocks Supabase auth and the app's own API in the browser
+npm run test:e2e          # Playwright; mocks the app's own API in the browser
 ```
 
 The integration tests read `.env.local` and create and delete only their own users, so a local
