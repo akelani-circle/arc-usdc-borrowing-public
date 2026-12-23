@@ -25,61 +25,29 @@ import type { Page } from "@playwright/test";
  * .env.local for other purposes.
  */
 
-let userCounter = 0;
-
-function fakeSupabaseUser(email: string) {
-  userCounter += 1;
-  const now = new Date().toISOString();
-  return {
-    id: `00000000-0000-4000-8000-00000000000${userCounter}`,
-    aud: "authenticated",
-    role: "authenticated",
-    email,
-    email_confirmed_at: now,
-    phone: "",
-    confirmed_at: now,
-    last_sign_in_at: now,
-    app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: {},
-    identities: [],
-    created_at: now,
-    updated_at: now,
-  };
-}
-
-/** GoTrue's hasSession() check requires exactly these three truthy fields. */
-function fakeSupabaseSession(email: string) {
-  return {
-    access_token: "fake-access-token",
-    token_type: "bearer",
-    expires_in: 3600,
-    refresh_token: "fake-refresh-token",
-    user: fakeSupabaseUser(email),
-  };
-}
-
 /**
- * Mocks Supabase auth at the browser network layer. `signUpConfirmed`
- * controls whether POST /auth/v1/signup returns an immediate session
- * (auto-confirm) or just a user with no session (the "check your email"
- * path AuthForm shows).
+ * Mocks the app's own /api/auth/* routes, which talk to Supabase on the server.
+ * `signUpConfirmed` controls whether signing up also signs in (auto-confirm) or
+ * leaves the user signed out (the "check your email" path AuthForm shows).
  */
-export async function mockSupabaseAuth(page: Page, { signUpConfirmed = false } = {}) {
-  await page.route("**/auth/v1/signup", async (route) => {
-    const body = route.request().postDataJSON() as { email: string };
-    const payload = signUpConfirmed
-      ? fakeSupabaseSession(body.email)
-      : fakeSupabaseUser(body.email);
-    await route.fulfill({ status: 200, json: payload });
-  });
+export async function mockAuth(page: Page, { signUpConfirmed = false } = {}) {
+  let user: { id: string; email: string } | null = null;
 
-  await page.route("**/auth/v1/token*", async (route) => {
-    const body = route.request().postDataJSON() as { email: string };
-    await route.fulfill({ status: 200, json: fakeSupabaseSession(body.email) });
-  });
+  await page.route("**/api/auth/session", (route) => route.fulfill({ json: { user } }));
 
-  await page.route("**/auth/v1/logout*", async (route) => {
-    await route.fulfill({ status: 204, body: "" });
+  for (const name of ["sign-in", "sign-up"]) {
+    await page.route(`**/api/auth/${name}`, async (route) => {
+      const { email } = route.request().postDataJSON() as { email: string };
+      if (name === "sign-in" || signUpConfirmed) {
+        user = { id: "00000000-0000-4000-8000-000000000001", email };
+      }
+      await route.fulfill({ json: { user } });
+    });
+  }
+
+  await page.route("**/api/auth/sign-out", async (route) => {
+    user = null;
+    await route.fulfill({ json: { user } });
   });
 }
 
@@ -129,6 +97,10 @@ export async function mockAppApis(
 
   await page.route("**/api/wallet-accounts/sync", async (route) => {
     await route.fulfill({ status: 200, json: { ok: true } });
+  });
+
+  await page.route("**/api/activity-log", async (route) => {
+    await route.fulfill({ status: 200, json: { entries: [] } });
   });
 
   await page.route("**/api/borrow/market", async (route) => {

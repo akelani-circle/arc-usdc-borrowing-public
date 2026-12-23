@@ -48,6 +48,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Supabase calls forwarded by the rewrite in next.config.ts carry their own credentials.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|supabase-proxy/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

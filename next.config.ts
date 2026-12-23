@@ -17,7 +17,6 @@
  */
 
 import type { NextConfig } from "next";
-import { SUPABASE_PROXY_PATH, isLoopback } from "./lib/supabase/browser-url";
 
 // Applied to every route. No Content-Security-Policy here: Next.js needs per-request nonces for
 // its inline scripts, and the Circle PIN widget loads its own frames, so a static one would
@@ -35,17 +34,6 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "*.preview.studio.arc.io"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
-  },
-  // Lets a hosted preview reach a local Supabase (see lib/supabase/browser-url.ts).
-  async rewrites() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-    if (!URL.canParse(url) || !isLoopback(new URL(url).hostname)) return [];
-    return [
-      {
-        source: `${SUPABASE_PROXY_PATH}/:api(auth|rest)/v1/:path*`,
-        destination: `${new URL(url).origin}/:api/v1/:path*`,
-      },
-    ];
   },
 };
 

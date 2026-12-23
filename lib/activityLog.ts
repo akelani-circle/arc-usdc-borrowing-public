@@ -19,13 +19,21 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { postJson } from "@/lib/api";
 
 export interface LogEntry {
   id: number;
   timestamp: number;
   label: string;
   data: unknown;
+}
+
+/** A saved entry, as /api/activity-log returns it. */
+export interface RemoteLogEntry {
+  id: number;
+  label: string;
+  data: unknown;
+  created_at: string;
 }
 
 let entries: LogEntry[] = [];
@@ -41,19 +49,14 @@ export function logEvent(label: string, data?: unknown) {
   entries = [...entries, { id: nextId++, timestamp: Date.now(), label, data }].slice(-50);
   emit();
 
-  // Fire-and-forget persistence; RLS scopes this to the signed-in user.
-  void getSupabaseBrowserClient()
-    .from("activity_log")
-    .insert({ label, data })
-    .then(({ error }) => {
-      if (error) console.error("[activityLog] persist failed", error);
-    });
+  // Fire-and-forget persistence, saved for the signed-in user.
+  postJson("/api/activity-log", { label, data }).catch((error) => {
+    console.error("[activityLog] persist failed", error);
+  });
 }
 
 /** Replaces the in-memory log with rows fetched from Supabase (newest-first input, stored oldest-first). */
-export function hydrateFromRemote(
-  rows: { id: number; label: string; data: unknown; created_at: string }[],
-) {
+export function hydrateFromRemote(rows: RemoteLogEntry[]) {
   entries = [...rows]
     .reverse()
     .map((r) => ({ id: r.id, timestamp: new Date(r.created_at).getTime(), label: r.label, data: r.data }));

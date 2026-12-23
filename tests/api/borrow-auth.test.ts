@@ -34,17 +34,22 @@ function routeFiles(dir: string): string[] {
   });
 }
 
-const routes = routeFiles(API_DIR).map((file) => "/" + path.relative(process.cwd(), file).replaceAll(path.sep, "/"));
+// Signed-out visitors need these to sign in. Named one by one, so a new route is guarded by default.
+const PUBLIC_ROUTES = ["session", "sign-in", "sign-out", "sign-up"].map((name) => `/app/api/auth/${name}/route.ts`);
+
+const routes = routeFiles(API_DIR)
+  .map((file) => "/" + path.relative(process.cwd(), file).replaceAll(path.sep, "/"))
+  .filter((route) => !PUBLIC_ROUTES.includes(route));
 
 async function callRoute(route: string, request: Request) {
   const mod = await import(/* @vite-ignore */ path.join(process.cwd(), route));
   return mod.POST ? mod.POST(request) : mod.GET(request);
 }
 
-describe("every API route requires a signed-in user", () => {
+describe("every API route but sign-in requires a signed-in user", () => {
   it("found the routes", () => {
     // Guards the guard: if the glob breaks, the loop below would test nothing.
-    expect(routes.length).toBeGreaterThanOrEqual(24);
+    expect(routes.length).toBeGreaterThanOrEqual(25);
   });
 
   it.each(routes)("%s", async (route) => {

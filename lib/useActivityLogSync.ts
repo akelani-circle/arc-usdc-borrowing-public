@@ -20,8 +20,8 @@
 
 import { useEffect } from "react";
 import { useAuthSession } from "@/contexts/AuthContext";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { hydrateFromRemote } from "@/lib/activityLog";
+import { getJson } from "@/lib/api";
+import { hydrateFromRemote, type RemoteLogEntry } from "@/lib/activityLog";
 
 /** Hydrates the in-memory activity log from Supabase once a user is signed in. */
 export function useActivityLogSync() {
@@ -31,14 +31,11 @@ export function useActivityLogSync() {
     if (status !== "signed-in" || !user) return;
     let cancelled = false;
 
-    getSupabaseBrowserClient()
-      .from("activity_log")
-      .select("id, label, data, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data, error }) => {
-        if (!cancelled && !error && data) hydrateFromRemote(data);
-      });
+    getJson<{ entries: RemoteLogEntry[] }>("/api/activity-log")
+      .then(({ entries }) => {
+        if (!cancelled) hydrateFromRemote(entries);
+      })
+      .catch((error) => console.error("[activityLog] load failed", error));
 
     return () => {
       cancelled = true;
